@@ -1,0 +1,109 @@
+СТРУКТУРА ПРОЕКТА ipscan
+========================
+
+Проект построен по принципам чистой архитектуры. Зависимости направлены
+только внутрь — к ядру (domain):
+
+    cli ──▶ usecase ──▶ domain ◀── adapter
+     │                    ▲
+     └──▶ presenter ──────┘
+
+  domain    — ничего не импортирует из проекта;
+  usecase   — знает только domain (работает через интерфейсы);
+  adapter   — реализует интерфейсы domain (сеть, ОС);
+  input,
+  presenter — преобразуют ввод/вывод, знают только domain;
+  cli       — собирает всё вместе (composition root).
+
+
+ipscan/
+│
+├── cmd/
+│   └── ipscan/
+│       └── main.go             Точка входа. Ctrl+C → отмена context, запуск cli.App,
+│                               переменная version (задаётся при сборке через -ldflags).
+│
+├── internal/                   Пакеты приложения (недоступны для импорта извне модуля).
+│   │
+│   ├── domain/                 ЯДРО: сущности и интерфейсы. Без ввода-вывода.
+│   │   ├── target.go           IPRange, TargetSet — множество адресов как отсортированные
+│   │   │                       непересекающиеся диапазоны; ленивый итератор All().
+│   │   ├── scan.go             ScanKind (icmp/name/http/udp/tcp), State (up/open/closed/...),
+│   │   │                       ProbeResult, HostResult, ScanReport, порядок сортировки.
+│   │   ├── icmp.go             EchoRequest/EchoResult/EchoStatus, PingReply, PingStats,
+│   │   │                       TraceHop, HopHost.
+│   │   ├── netinfo.go          Route, RouteLookup, Neighbor (ARP), NetInterface,
+│   │   │                       MXRecord, DNSReport.
+│   │   ├── contracts.go        Интерфейсы-«порты»: Pinger, PortProber, NameResolver,
+│   │   │                       DNSClient, SystemNetwork.
+│   │   └── target_test.go      Тесты слияния диапазонов и граничных случаев.
+│   │
+│   ├── usecase/                СЦЕНАРИИ (бизнес-логика).
+│   │   ├── scan.go             Scanner: пул воркеров по парам «адрес+порт», ленивая
+│   │   │                       генерация заданий, прогресс, отмена, фильтрация «шума»
+│   │   │                       UDP, сортировка результатов.
+│   │   ├── ping.go             Ping: серия запросов с интервалом, статистика
+│   │   │                       (потери, мин/сред/макс, стандартное отклонение).
+│   │   ├── trace.go            Trace: трассировка с TTL = 1, 2, 3… до ответа адресата.
+│   │   ├── netinfo.go          NetInfo (маршруты, ARP, интерфейсы с сортировкой),
+│   │   │                       LookupRoute (самый длинный префикс + метрика),
+│   │   │                       InspectDNS (параллельные запросы A/AAAA, CNAME, MX, NS, TXT, PTR).
+│   │   └── usecase_test.go     Тесты на подставных (fake) реализациях — без сети и прав.
+│   │
+│   ├── adapter/                АДАПТЕРЫ: реализации интерфейсов domain.
+│   │   ├── pinger/             ICMP Echo (domain.Pinger).
+│   │   │   ├── pinger.go         Общее: Options, формирование данных пакета.
+│   │   │   ├── pinger_windows.go Windows: IcmpSendEcho (iphlpapi.dll) — без прав
+│   │   │   │                     администратора, с TTL; RTT через QueryPerformanceCounter.
+│   │   │   └── pinger_unix.go    Linux/unix: один общий сокет (raw или ping-сокет),
+│   │   │                         фоновое чтение и раздача ответов по seq;
+│   │   │                         разбор Echo Reply, Time Exceeded, Dest Unreachable.
+│   │   ├── probe/              Проверка портов (domain.PortProber).
+│   │   │   ├── tcp.go            TCP connect; закрытие через RST (без TIME_WAIT).
+│   │   │   ├── udp.go            UDP: ответ / ICMP Port Unreachable / тишина.
+│   │   │   ├── udp_payloads.go   Запросы протоколов: DNS, NTP, NetBIOS, SNMP, SSDP.
+│   │   │   ├── http.go           HTTP(S) HEAD: статус и заголовок Server, без прокси.
+│   │   │   ├── errors_windows.go Классификация ошибок Winsock (WSAECONNREFUSED/RESET).
+│   │   │   └── errors_unix.go    Классификация ошибок unix (ECONNREFUSED).
+│   │   ├── resolver/
+│   │   │   └── resolver.go     DNS поверх net.Resolver; необязательный свой сервер (-ns);
+│   │   │                       «запись не найдена» → пустой результат, а не ошибка.
+│   │   └── sysnet/             Сетевые настройки ОС (domain.SystemNetwork).
+│   │       ├── interfaces.go     Интерфейсы (кроссплатформенно), справочники индекс/имя.
+│   │       ├── sysnet_windows.go Маршруты и ARP: GetIpForwardTable, GetIpNetTable.
+│   │       ├── sysnet_linux.go   Маршруты и ARP: /proc/net/route, /proc/net/arp.
+│   │       └── sysnet_other.go   Прочие ОС: «не поддерживается».
+│   │
+│   ├── input/                  РАЗБОР ВВОДА.
+│   │   ├── targets.go          Цели: адрес, список октетов, диапазоны, CIDR, имена хостов.
+│   │   ├── ports.go            Порты: список, диапазоны, "top"; наборы популярных портов.
+│   │   └── input_test.go       Тесты разбора.
+│   │
+│   ├── presenter/              ВЫВОД.
+│   │   ├── text.go             Таблицы для терминала, потоковый вывод пинга и трассировки.
+│   │   ├── json.go             JSON (-json): DTO, времена в миллисекундах.
+│   │   └── text_test.go        Тест сжатия списка портов.
+│   │
+│   └── cli/                    КОМАНДНАЯ СТРОКА И СБОРКА ЗАВИСИМОСТЕЙ.
+│       ├── app.go              App.Run, интерфейс Presenter, таблица команд, коды выхода.
+│       ├── commands.go         Обработчики команд: создают адаптеры и вызывают use case.
+│       ├── options.go          Ключи (-t, -w, -c …) в любом месте строки; время в мс или 2s.
+│       ├── progress.go         Индикатор прогресса сканирования (stderr, только в терминале).
+│       └── help.go             Текст справки.
+│
+├── Makefile                    Сборка под Windows и Linux (все архитектуры), тесты, vet, clean.
+├── README.md                   Описание, команды, ключи, права доступа, сборка.
+├── struct.txt                  Этот файл.
+├── go.mod / go.sum             Модуль ipscan и зависимости (golang.org/x/net, golang.org/x/sys).
+└── .vscode/launch.json         Конфигурация отладки (запуск ./cmd/ipscan).
+
+
+ПОТОК ВЫПОЛНЕНИЯ (на примере ipscan -sp 192.168.1.0/24:22,80)
+-------------------------------------------------------------
+1. main.go       создаёт context с отменой по Ctrl+C и вызывает cli.App.Run.
+2. cli/app.go    находит команду "-sp", разбирает ключи, выбирает Text или JSON presenter.
+3. cli/commands  input.ParseTargets / ParsePorts → TargetSet и []uint16;
+                 создаёт probe.TCP{} и usecase.Scanner, запускает индикатор прогресса.
+4. usecase/scan  генерирует задания (адрес, порт), 256 воркеров вызывают PortProber.Probe,
+                 собирают открытые порты, сортируют.
+5. presenter     печатает ScanReport таблицей (или JSON).
