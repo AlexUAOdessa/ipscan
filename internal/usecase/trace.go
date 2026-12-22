@@ -7,10 +7,10 @@ import (
 	"slices"
 	"time"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
-// TraceOptions — параметры команды -tr.
+// TraceOptions — параметры команды trace.
 type TraceOptions struct {
 	MaxHops int           // максимальный TTL (по умолчанию 30)
 	Probes  int           // запросов на каждый прыжок (по умолчанию 3)

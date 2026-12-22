@@ -9,44 +9,85 @@ import (
 	"time"
 )
 
-// options — общие ключи всех команд. Ключ, не относящийся к команде,
-// просто игнорируется (например, -m для сканирования).
+// options — ключи командной строки. Набор общий для всех подкоманд;
+// ключ, не относящийся к команде, игнорируется (например, -m для tcp).
+//
+// Ключи сделаны по образцу привычных утилит:
+//
+//	-c, -i, -s, --ttl     как у ping в Linux
+//	-m, -q, -n            как у traceroute
+//	-p                    как у nmap и nc
+//	-j                    как у make (число параллельных задач)
+//
+// У каждого ключа есть короткая и длинная форма: -t 500ms = --timeout=500ms.
 type options struct {
-	timeout   time.Duration // -t   тайм-аут ответа (0 — значение по умолчанию команды)
-	workers   int           // -w   параллельных проверок
-	count     int           // -c   запросов для -pc
-	interval  time.Duration // -i   интервал для -pc
-	size      int           // -s   размер данных ICMP
-	ttl       int           // -ttl TTL для -pc
-	maxHops   int           // -m   максимум прыжков для -tr
-	probes    int           // -q   запросов на прыжок для -tr
-	noResolve bool          // -n   не определять имена в -tr
-	dnsServer string        // -ns  DNS-сервер
-	verbose   bool          // -v   подробный вывод
-	json      bool          // -json
+	ports    string        // -p, --ports      список портов
+	timeout  time.Duration // -t, --timeout    ожидание ответа (0 — по умолчанию команды)
+	jobs     int           // -j, --jobs       параллельных проверок
+	count    int           // -c, --count      запросов для ping
+	interval time.Duration // -i, --interval   интервал ping
+	size     int           // -s, --size       размер данных ICMP
+	ttl      int           //     --ttl        TTL пакетов ping
+	maxHops  int           // -m, --max-hops   максимум прыжков trace
+	queries  int           // -q, --queries    запросов на прыжок trace
+	numeric  bool          // -n, --numeric    trace: не определять имена узлов
+	resolve  bool          // -r, --resolve    sweep: определять имена хостов (PTR)
+	server   string        //     --server     DNS-сервер
+	verbose  bool          // -v, --verbose    подробный вывод
+	json     bool          //     --json       вывод в JSON
+	help     bool          // -h, --help       справка по команде
 }
 
 // parseOptions разбирает ключи и позиционные аргументы в любом порядке:
-// "ipscan -sp 10.0.0.0/24:22 -t 500ms" и "ipscan -sp -t 500ms 10.0.0.0/24:22"
-// равнозначны. Стандартный flag останавливается на первом позиционном
-// аргументе, поэтому разбираем в цикле: ключи → аргумент → ключи → …
+// "netprobe tcp 10.0.0.0/24 -p 22 -t 500ms" = "netprobe tcp -p 22 -t 500ms 10.0.0.0/24".
+//
+// Стандартный пакет flag понимает и "-t", и "--t", и "--timeout=2s", но
+// останавливается на первом позиционном аргументе, поэтому разбираем в
+// цикле: ключи → аргумент → ключи → … Аргумент "--" завершает ключи.
 func parseOptions(args []string) (options, []string, error) {
-	o := options{count: 4, interval: time.Second, maxHops: 30, probes: 3}
+	o := options{count: 4, interval: time.Second, maxHops: 30, queries: 3}
 
-	fs := flag.NewFlagSet("ipscan", flag.ContinueOnError)
+	fs := flag.NewFlagSet("netprobe", flag.ContinueOnError)
 	fs.SetOutput(io.Discard) // сообщения об ошибках формируем сами, по-русски
-	fs.Var((*durationValue)(&o.timeout), "t", "")
-	fs.IntVar(&o.workers, "w", 0, "")
-	fs.IntVar(&o.count, "c", o.count, "")
-	fs.Var((*durationValue)(&o.interval), "i", "")
-	fs.IntVar(&o.size, "s", 0, "")
-	fs.IntVar(&o.ttl, "ttl", 0, "")
-	fs.IntVar(&o.maxHops, "m", o.maxHops, "")
-	fs.IntVar(&o.probes, "q", o.probes, "")
-	fs.BoolVar(&o.noResolve, "n", false, "")
-	fs.StringVar(&o.dnsServer, "ns", "", "")
-	fs.BoolVar(&o.verbose, "v", false, "")
-	fs.BoolVar(&o.json, "json", false, "")
+
+	str := func(p *string, short, long string) {
+		if short != "" {
+			fs.StringVar(p, short, *p, "")
+		}
+		fs.StringVar(p, long, *p, "")
+	}
+	num := func(p *int, short, long string) {
+		if short != "" {
+			fs.IntVar(p, short, *p, "")
+		}
+		fs.IntVar(p, long, *p, "")
+	}
+	dur := func(p *time.Duration, short, long string) {
+		fs.Var((*durationValue)(p), short, "")
+		fs.Var((*durationValue)(p), long, "")
+	}
+	flg := func(p *bool, short, long string) {
+		if short != "" {
+			fs.BoolVar(p, short, false, "")
+		}
+		fs.BoolVar(p, long, false, "")
+	}
+
+	str(&o.ports, "p", "ports")
+	dur(&o.timeout, "t", "timeout")
+	num(&o.jobs, "j", "jobs")
+	num(&o.count, "c", "count")
+	dur(&o.interval, "i", "interval")
+	num(&o.size, "s", "size")
+	num(&o.ttl, "", "ttl")
+	num(&o.maxHops, "m", "max-hops")
+	num(&o.queries, "q", "queries")
+	flg(&o.numeric, "n", "numeric")
+	flg(&o.resolve, "r", "resolve")
+	str(&o.server, "", "server")
+	flg(&o.verbose, "v", "verbose")
+	flg(&o.json, "", "json")
+	flg(&o.help, "h", "help")
 
 	var positional []string
 	for {
@@ -57,21 +98,26 @@ func parseOptions(args []string) (options, []string, error) {
 		if len(rest) == 0 {
 			break
 		}
+		// После "--" flag возвращает всё оставшееся как позиционные аргументы.
+		if len(args) > 0 && len(rest) < len(args) && args[len(args)-len(rest)-1] == "--" {
+			positional = append(positional, rest...)
+			break
+		}
 		positional = append(positional, rest[0])
 		args = rest[1:]
 	}
 
 	switch {
-	case o.workers < 0:
-		return o, nil, fmt.Errorf("-w должно быть положительным")
+	case o.jobs < 0:
+		return o, nil, fmt.Errorf("-j/--jobs: должно быть положительным")
 	case o.size < 0 || o.size > 65500:
-		return o, nil, fmt.Errorf("-s: размер данных должен быть от 0 до 65500")
+		return o, nil, fmt.Errorf("-s/--size: размер данных должен быть от 0 до 65500")
 	case o.ttl < 0 || o.ttl > 255:
-		return o, nil, fmt.Errorf("-ttl: допустимо 1–255")
+		return o, nil, fmt.Errorf("--ttl: допустимо 1–255")
 	case o.maxHops < 1 || o.maxHops > 255:
-		return o, nil, fmt.Errorf("-m: допустимо 1–255")
-	case o.probes < 1 || o.probes > 10:
-		return o, nil, fmt.Errorf("-q: допустимо 1–10")
+		return o, nil, fmt.Errorf("-m/--max-hops: допустимо 1–255")
+	case o.queries < 1 || o.queries > 10:
+		return o, nil, fmt.Errorf("-q/--queries: допустимо 1–10")
 	}
 	return o, positional, nil
 }
@@ -85,7 +131,7 @@ func (o options) timeoutOr(def time.Duration) time.Duration {
 }
 
 // durationValue — длительность для flag: "500ms", "2s" или просто число —
-// миллисекунды ("300" = 300ms), как привычно по ping -w в Windows.
+// миллисекунды ("300" = 300ms).
 type durationValue time.Duration
 
 func (d *durationValue) String() string { return time.Duration(*d).String() }
@@ -111,6 +157,7 @@ func translateFlagError(err error) string {
 	s = strings.Replace(s, "flag provided but not defined:", "неизвестный ключ", 1)
 	s = strings.Replace(s, "flag needs an argument:", "ключу нужно значение:", 1)
 	s = strings.Replace(s, "invalid value", "неверное значение", 1)
+	s = strings.Replace(s, "invalid boolean value", "неверное значение", 1)
 	s = strings.Replace(s, "for flag", "для ключа", 1)
 	return s
 }

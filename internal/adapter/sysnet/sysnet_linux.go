@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
 const (

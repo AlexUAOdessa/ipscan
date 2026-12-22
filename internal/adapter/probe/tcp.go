@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
 // TCP — проверка TCP-порта полным подключением (connect scan).
@@ -29,7 +29,11 @@ func (TCP) Probe(ctx context.Context, ip netip.Addr, port uint16, timeout time.D
 	start := time.Now()
 	conn, err := d.DialContext(ctx, "tcp4", netip.AddrPortFrom(ip, port).String())
 	if err != nil {
-		return domain.ProbeResult{State: dialState(err), Info: shortError(err)}
+		st := dialState(err)
+		if st == domain.StateClosed {
+			return domain.ProbeResult{State: st} // RST — обычный ответ, пояснять нечего
+		}
+		return domain.ProbeResult{State: st, Info: shortError(err)}
 	}
 	rtt := time.Since(start)
 	// Linger(0) закрывает соединение пакетом RST, а не FIN. Так не остаётся
@@ -53,6 +57,10 @@ func dialState(err error) domain.State {
 // shortError возвращает суть ошибки без повторения адреса
 // ("dial tcp4 10.0.0.1:80: i/o timeout" → "i/o timeout").
 func shortError(err error) string {
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return "тайм-аут" // одинаково с C- и Rust-версиями
+	}
 	var opErr *net.OpError
 	if errors.As(err, &opErr) && opErr.Err != nil {
 		err = opErr.Err

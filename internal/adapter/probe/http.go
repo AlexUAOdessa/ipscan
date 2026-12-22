@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
 // HTTP — «HTTP-пинг»: TCP-подключение к порту и запрос HEAD /.
@@ -67,7 +67,7 @@ func (h *HTTP) Probe(ctx context.Context, ip netip.Addr, port uint16, timeout ti
 	if err != nil {
 		return domain.ProbeResult{State: domain.StateUnknown, Info: err.Error()}
 	}
-	req.Header.Set("User-Agent", "ipscan")
+	req.Header.Set("User-Agent", "netprobe")
 
 	start := time.Now()
 	resp, err := h.client.Do(req)

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
 // Тесты use case не трогают сеть: адаптеры заменены подставными

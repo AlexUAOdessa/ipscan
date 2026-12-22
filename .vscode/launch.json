@@ -5,12 +5,12 @@
 	"version": "0.2.0",
 	"configurations": [
 		{
-			"name": "Launch ipscan",
+			"name": "Launch netprobe",
 			"type": "go",
 			"request": "launch",
 			"mode": "auto",
-			"args": ["-su", "192.168.8.1-254:53"], // аргументы командной строки
-			"program": "${workspaceFolder}/cmd/ipscan"
+			"args": ["udp", "192.168.8.1-254", "-p", "53"], // аргументы командной строки
+			"program": "${workspaceFolder}/cmd/netprobe"
 		}
 	]
 }

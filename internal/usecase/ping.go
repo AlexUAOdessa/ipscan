@@ -7,10 +7,10 @@ import (
 	"net/netip"
 	"time"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
-// PingOptions — параметры команды -pc.
+// PingOptions — параметры команды ping.
 type PingOptions struct {
 	Count    int           // число запросов; 0 или меньше — бесконечно, до отмены ctx
 	Interval time.Duration // пауза между запросами

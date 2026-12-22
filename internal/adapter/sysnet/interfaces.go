@@ -13,7 +13,7 @@ import (
 	"net"
 	"net/netip"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
 // System — реализация domain.SystemNetwork для текущей ОС.

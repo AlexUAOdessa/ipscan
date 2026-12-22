@@ -9,7 +9,7 @@ import (
 	"os"
 	"time"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
 // UDP — проверка UDP-порта.

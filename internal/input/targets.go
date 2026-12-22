@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
 // ResolveFunc разрешает имя хоста в IPv4-адреса. Передаётся снаружи, чтобы
@@ -76,7 +76,7 @@ func ParseTargets(ctx context.Context, spec string, resolve ResolveFunc) (domain
 				return domain.TargetSet{}, fmt.Errorf("не удалось разрешить имя %s: %w", item, err)
 			}
 			if len(ips) == 0 {
-				return domain.TargetSet{}, fmt.Errorf("у имени %s нет IPv4-адресов", item)
+				return domain.TargetSet{}, fmt.Errorf("не удалось разрешить имя %s: имя не найдено или у него нет IPv4-адресов", item)
 			}
 			for _, ip := range ips {
 				add(ip, ip)

@@ -3,44 +3,53 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strings"
 )
 
-// printHelp выводит полную справку.
+// printHelp выводит общую справку: список команд и ключей.
 func printHelp(w io.Writer, version string) {
-	fmt.Fprintf(w, `ipscan %s — сканер сети и утилиты диагностики. Автор: @Alex
+	fmt.Fprintf(w, `netprobe %s — сканирование и диагностика сети для Windows и Linux
 
 Использование:
-  ipscan <команда> [цель] [ключи]
+  netprobe <команда> [ключи] [цель]
+  netprobe help <команда>        подробная справка по команде
 
 Сканирование:
-  -sl <цели>             ICMP-пинг (Echo)
-  -sn <цели>             ICMP-пинг + имена хостов (обратный DNS, PTR)
-  -sh <цели>[:порты]     HTTP-пинг: подключение и запрос HEAD (по умолчанию порт 80)
-  -su <цели>[:порты]     UDP-сканирование портов (без портов — ICMP-пинг)
-  -sp <цели>:<порты>     TCP-сканирование портов
-
-Диагностика:
-  -pc <хост>             пинг со статистикой: потери, мин/сред/макс, отклонение
-  -tr <хост>             трассировка маршрута (как tracert / traceroute)
-  -dns <имя|IP>          DNS-запросы: A/AAAA, CNAME, MX, NS, TXT; для IP — PTR
-  -rt [хост]             таблица маршрутизации IPv4; с хостом — какой маршрут будет выбран
-  -arp                   ARP-таблица (соответствие IP ↔ MAC)
-  -if                    сетевые интерфейсы: адреса, MAC, MTU
-
-Ключи (указываются до или после цели):
-  -t <время>    тайм-аут ответа: 500ms, 2s или число мс (по умолч.: скан 1s, прочее 2s)
-  -w <N>        параллельных проверок при сканировании (по умолч. 256)
-  -c <N>        число запросов для -pc (по умолч. 4; 0 — до Ctrl+C)
-  -i <время>    интервал между запросами -pc (по умолч. 1s)
-  -s <байт>     размер данных ICMP-пакета (по умолч. 32)
-  -ttl <N>      TTL пакетов для -pc
-  -m <N>        максимум прыжков для -tr (по умолч. 30)
-  -q <N>        запросов на прыжок для -tr (по умолч. 3)
-  -n            не определять имена узлов в -tr
-  -ns <IP>      использовать указанный DNS-сервер
-  -v            подробно: показывать закрытые порты и неответившие хосты
-  -json         вывод в формате JSON
-  /help, -h     эта справка          -version   версия
+`, version)
+	for _, group := range [][]string{
+		{"sweep", "tcp", "udp", "http"},
+		{"ping", "trace", "dns"},
+		{"route", "arp", "ifaces"},
+	} {
+		if group[0] == "ping" {
+			fmt.Fprintln(w, "\nДиагностика:")
+		}
+		if group[0] == "route" {
+			fmt.Fprintln(w, "\nСведения о системе:")
+		}
+		for _, name := range group {
+			c := findCommand(name)
+			fmt.Fprintf(w, "  %-26s %s\n", c.name+" "+c.args, c.summary)
+		}
+	}
+	fmt.Fprint(w, `
+Ключи:
+  -p, --ports <список>    порты: 22,80,443 | 1-1024 | top (популярные)
+  -t, --timeout <время>   ожидание ответа: 500ms, 2s или число мс
+                          (по умолчанию: сканирование 1s, ping/trace 2s, dns 5s)
+  -j, --jobs <N>          параллельных проверок при сканировании (256)
+  -r, --resolve           sweep: определять имена хостов (PTR)
+  -c, --count <N>         ping: число запросов (4; 0 — до Ctrl+C)
+  -i, --interval <время>  ping: интервал между запросами (1s)
+  -s, --size <байт>       размер данных ICMP-пакета (32)
+      --ttl <N>           ping: TTL исходящих пакетов
+  -m, --max-hops <N>      trace: максимум прыжков (30)
+  -q, --queries <N>       trace: запросов на прыжок (3)
+  -n, --numeric           trace: не определять имена узлов
+      --server <адрес>    DNS-сервер для всех запросов (или @адрес в dns)
+  -v, --verbose           показывать закрытые порты и неответившие хосты
+      --json              вывод в формате JSON
+  -h, --help              справка;   netprobe version — версия
 
 Цели (элементы можно сочетать через запятую):
   192.168.0.10                 один адрес
@@ -49,21 +58,28 @@ func printHelp(w io.Writer, version string) {
   192.168.0.0-192.168.3.255    произвольный диапазон
   192.168.0.0/24               сеть CIDR (без адреса сети и broadcast)
   example.com                  имя хоста
-
-Порты (после двоеточия):
-  80   80,443,8080   1-1024   22,80-90,443   top (популярные порты)
-  TCP: 21 FTP, 22 SSH, 23 Telnet, 25 SMTP, 80 HTTP, 443 HTTPS, 445 SMB, 3389 RDP, 8080 HTTP-alt
-  UDP: 53 DNS, 67/68 DHCP, 123 NTP, 137/138 NetBIOS, 161 SNMP, 514 Syslog, 1812/1813 RADIUS
+  Порты можно указать и через двоеточие: 192.168.0.1:22,80
 
 Примеры:
-  ipscan -sl 192.168.1.0/24
-  ipscan -sn 192.168.1.1-254 -t 500ms
-  ipscan -sp 192.168.1.1,10,20:22,80,443,3389
-  ipscan -sp 10.0.0.0/24:top -w 512
-  ipscan -su 192.168.1.1:53,123,161
-  ipscan -pc 8.8.8.8 -c 20 -i 200ms
-  ipscan -tr ya.ru
-  ipscan -dns example.com -ns 1.1.1.1
-  ipscan -rt 8.8.8.8
-`, version)
+  netprobe sweep 192.168.1.0/24
+  netprobe sweep 192.168.1.1-254 -r -t 500ms
+  netprobe tcp 192.168.1.1,10,20 -p 22,80,443,3389
+  netprobe tcp 10.0.0.0/24 -p top -j 512
+  netprobe udp 192.168.1.1 -p 53,123,161
+  netprobe ping 8.8.8.8 -c 20 -i 200ms
+  netprobe trace www.google.com
+  netprobe dns example.com @1.1.1.1
+  netprobe route 8.8.8.8
+`)
+}
+
+// printCommandHelp выводит справку по одной команде.
+func printCommandHelp(w io.Writer, c *command) {
+	fmt.Fprintf(w, "netprobe %s %s\n\n%s\n", c.name, c.args, c.summary)
+	if c.details != "" {
+		fmt.Fprintf(w, "\n%s\n", strings.TrimSpace(c.details))
+	}
+	if len(c.aliases) > 0 {
+		fmt.Fprintf(w, "\nУстаревшие псевдонимы: %s\n", strings.Join(c.aliases, ", "))
+	}
 }

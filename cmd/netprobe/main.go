@@ -1,7 +1,7 @@
-// Команда ipscan — сканер сети и набор утилит диагностики для Windows и Linux.
+// Команда netprobe — сканер сети и набор утилит диагностики для Windows и Linux.
 //
 // Точка входа намеренно минимальна: настраивает обработку Ctrl+C и передаёт
-// управление пакету cli, где собираются зависимости. Справка: ipscan /help.
+// управление пакету cli, где собираются зависимости. Справка: netprobe help.
 package main
 
 import (
@@ -10,7 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"ipscan/internal/cli"
+	"netprobe/internal/cli"
 )
 
 // version подставляется при сборке: go build -ldflags "-X main.version=1.0.0"

@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
-// NetInfo — сценарии получения сетевых сведений системы (-rt, -arp, -if).
+// NetInfo — сценарии получения сетевых сведений системы (route, arp, ifaces).
 // Данные берутся из SystemNetwork, здесь — сортировка и выбор маршрута.
 type NetInfo struct {
 	Sys domain.SystemNetwork
@@ -83,7 +83,7 @@ func (n NetInfo) Interfaces() ([]domain.NetInterface, error) {
 	return ifs, nil
 }
 
-// InspectDNS выполняет набор DNS-запросов для команды -dns.
+// InspectDNS выполняет набор DNS-запросов для команды dns.
 //
 // Если query — IP-адрес, запрашивается только PTR (обратная зона).
 // Иначе параллельно запрашиваются A/AAAA, CNAME, MX, NS и TXT.

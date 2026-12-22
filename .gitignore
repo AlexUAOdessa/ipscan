@@ -26,3 +26,6 @@ go.work.sum
 
 # Собранные бинарники (make)
 bin/
+
+# Сборка Rust-версии (cargo)
+rust/target/

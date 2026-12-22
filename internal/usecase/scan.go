@@ -17,7 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
 // Значения по умолчанию для сканирования.
@@ -78,7 +78,7 @@ func (o ScanOptions) Normalize() (ScanOptions, error) {
 		}
 	case domain.ScanTCP, domain.ScanUDP:
 		if len(o.Ports) == 0 {
-			return o, errors.New("не указаны порты (например :80,443 или :1-1024)")
+			return o, errors.New("не указаны порты (например -p 80,443 или -p 1-1024)")
 		}
 	default:
 		return o, fmt.Errorf("неизвестный вид сканирования: %q", o.Kind)

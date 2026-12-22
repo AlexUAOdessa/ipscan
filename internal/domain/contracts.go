@@ -37,7 +37,7 @@ type NameResolver interface {
 	Reverse(ctx context.Context, ip netip.Addr) (string, error)
 }
 
-// DNSClient — полный набор DNS-запросов для команды -dns.
+// DNSClient — полный набор DNS-запросов для команды dns.
 // Отсутствие записи — не ошибка: метод возвращает пустой результат и nil.
 type DNSClient interface {
 	LookupIP(ctx context.Context, host string) ([]netip.Addr, error)

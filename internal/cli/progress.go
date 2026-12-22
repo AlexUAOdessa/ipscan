@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"ipscan/internal/usecase"
+	"netprobe/internal/usecase"
 )
 
 // startProgress показывает индикатор прогресса сканирования в stderr и
@@ -17,7 +17,7 @@ import (
 // проверок достаточно много, чтобы ожидание было заметным.
 //
 // Прогресс пишется в stderr, поэтому не мешает перенаправлять результаты
-// (stdout) в файл: ipscan -sl 10.0.0.0/16 > hosts.txt
+// (stdout) в файл: netprobe sweep 10.0.0.0/16 > hosts.txt
 func startProgress(w io.Writer, total uint64, opt *usecase.ScanOptions) (stop func()) {
 	if total < 512 || !isTerminal(w) {
 		return func() {}

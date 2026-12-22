@@ -7,15 +7,15 @@ import (
 )
 
 // ScanKind — вид сканирования; соответствует ключам командной строки
-// -sl, -sn, -sh, -su, -sp.
+// sweep, sweep -r, http, udp, tcp.
 type ScanKind string
 
 const (
-	ScanICMP ScanKind = "icmp" // -sl: ICMP Echo (классический ping)
-	ScanName ScanKind = "name" // -sn: ICMP Echo + обратный DNS (PTR)
-	ScanHTTP ScanKind = "http" // -sh: TCP-подключение + HTTP HEAD
-	ScanUDP  ScanKind = "udp"  // -su: проверка UDP-портов
-	ScanTCP  ScanKind = "tcp"  // -sp: проверка TCP-портов (connect-scan)
+	ScanICMP ScanKind = "icmp" // sweep: ICMP Echo (классический ping)
+	ScanName ScanKind = "name" // sweep -r: ICMP Echo + обратный DNS (PTR)
+	ScanHTTP ScanKind = "http" // http: TCP-подключение + HTTP HEAD
+	ScanUDP  ScanKind = "udp"  // udp: проверка UDP-портов
+	ScanTCP  ScanKind = "tcp"  // tcp: проверка TCP-портов (connect-scan)
 )
 
 // UsesPorts сообщает, работает ли сканирование с портами.
@@ -93,7 +93,7 @@ type HostResult struct {
 	Port  uint16 // 0 для проверок без портов (ICMP)
 	State State
 	RTT   time.Duration
-	Name  string // имя хоста из PTR-записи (только для -sn)
+	Name  string // имя хоста из PTR-записи (только для sweep -r)
 	Info  string
 }
 

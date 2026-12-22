@@ -46,14 +46,14 @@ type EchoResult struct {
 	RTT    time.Duration
 }
 
-// PingReply — результат очередного запроса команды -pc.
+// PingReply — результат очередного запроса команды ping.
 type PingReply struct {
 	Seq    int
 	Result EchoResult
 	Err    error // локальная ошибка отправки (не путать с тайм-аутом)
 }
 
-// PingStats — итоговая статистика команды -pc.
+// PingStats — итоговая статистика команды ping.
 type PingStats struct {
 	Target   netip.Addr
 	Sent     int

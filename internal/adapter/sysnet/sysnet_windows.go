@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
 // Функции IP Helper API.

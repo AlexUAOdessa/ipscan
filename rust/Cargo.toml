@@ -1,0 +1,29 @@
+[package]
+name = "netprobe"
+version = "0.1.0"
+edition = "2024"
+description = "Сканирование и диагностика сети для Windows и Linux"
+license = "MIT"
+publish = false
+
+# Зависимости — только привязки к системным API (без сетевых библиотек):
+# весь протокольный код (ICMP, DNS, HTTP) написан в проекте.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_NetworkManagement_Dns",
+    "Win32_Networking_WinSock",
+    "Win32_System_Console",
+] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

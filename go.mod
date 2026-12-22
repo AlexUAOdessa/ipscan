@@ -1,4 +1,4 @@
-module ipscan
+module netprobe
 
 go 1.27.5
 

@@ -1,16 +1,17 @@
 // Package resolver — адаптер DNS поверх стандартного net.Resolver.
 // Реализует domain.NameResolver (для сканера и трассировки) и
-// domain.DNSClient (для команды -dns).
+// domain.DNSClient (для команды dns).
 package resolver
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/netip"
 	"strings"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
 // Resolver выполняет DNS-запросы через системный резолвер или через
@@ -64,7 +65,7 @@ func (r *Resolver) LookupIP(ctx context.Context, host string) ([]netip.Addr, err
 func (r *Resolver) lookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error) {
 	ips, err := r.r.LookupNetIP(ctx, network, host)
 	if err != nil {
-		return nil, notFoundIsEmpty(err)
+		return nil, r.lookupError(err)
 	}
 	for i := range ips {
 		ips[i] = ips[i].Unmap() // ::ffff:1.2.3.4 → 1.2.3.4
@@ -85,7 +86,7 @@ func (r *Resolver) Reverse(ctx context.Context, ip netip.Addr) (string, error) {
 func (r *Resolver) LookupPTR(ctx context.Context, ip netip.Addr) ([]string, error) {
 	names, err := r.r.LookupAddr(ctx, ip.String())
 	if err != nil {
-		return nil, notFoundIsEmpty(err)
+		return nil, r.lookupError(err)
 	}
 	for i := range names {
 		names[i] = strings.TrimSuffix(names[i], ".")
@@ -97,7 +98,7 @@ func (r *Resolver) LookupPTR(ctx context.Context, ip netip.Addr) ([]string, erro
 func (r *Resolver) LookupCNAME(ctx context.Context, host string) (string, error) {
 	cname, err := r.r.LookupCNAME(ctx, host)
 	if err != nil {
-		return "", notFoundIsEmpty(err)
+		return "", r.lookupError(err)
 	}
 	return strings.TrimSuffix(cname, "."), nil
 }
@@ -106,7 +107,7 @@ func (r *Resolver) LookupCNAME(ctx context.Context, host string) (string, error)
 func (r *Resolver) LookupMX(ctx context.Context, host string) ([]domain.MXRecord, error) {
 	mx, err := r.r.LookupMX(ctx, host)
 	if err != nil {
-		return nil, notFoundIsEmpty(err)
+		return nil, r.lookupError(err)
 	}
 	out := make([]domain.MXRecord, 0, len(mx))
 	for _, m := range mx {
@@ -119,7 +120,7 @@ func (r *Resolver) LookupMX(ctx context.Context, host string) ([]domain.MXRecord
 func (r *Resolver) LookupNS(ctx context.Context, host string) ([]string, error) {
 	ns, err := r.r.LookupNS(ctx, host)
 	if err != nil {
-		return nil, notFoundIsEmpty(err)
+		return nil, r.lookupError(err)
 	}
 	out := make([]string, 0, len(ns))
 	for _, n := range ns {
@@ -132,17 +133,25 @@ func (r *Resolver) LookupNS(ctx context.Context, host string) ([]string, error) 
 func (r *Resolver) LookupTXT(ctx context.Context, host string) ([]string, error) {
 	txt, err := r.r.LookupTXT(ctx, host)
 	if err != nil {
-		return nil, notFoundIsEmpty(err)
+		return nil, r.lookupError(err)
 	}
 	return txt, nil
 }
 
-// notFoundIsEmpty превращает «запись не найдена» в отсутствие ошибки:
-// для отчёта это не сбой, а просто пустой результат.
-func notFoundIsEmpty(err error) error {
+// lookupError приводит ошибку к общему для всех версий netprobe виду.
+// «Запись не найдена» — не сбой, а пустой результат (nil).
+func (r *Resolver) lookupError(err error) error {
 	var dnsErr *net.DNSError
-	if errors.As(err, &dnsErr) && dnsErr.IsNotFound {
+	if !errors.As(err, &dnsErr) {
+		return err
+	}
+	switch {
+	case dnsErr.IsNotFound:
 		return nil
+	case dnsErr.IsTimeout && r.server != "":
+		return fmt.Errorf("нет ответа от DNS-сервера %s (тайм-аут)", r.server)
+	case dnsErr.IsTimeout:
+		return errors.New("нет ответа от DNS-сервера (тайм-аут)")
 	}
 	return err
 }

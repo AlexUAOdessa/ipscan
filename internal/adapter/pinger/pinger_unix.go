@@ -18,7 +18,7 @@ import (
 	"golang.org/x/net/icmp"
 	"golang.org/x/net/ipv4"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
 const (
@@ -75,13 +75,13 @@ func New(opts Options) (*Pinger, error) {
 	if !privileged {
 		if opts.RequireTTL {
 			return nil, fmt.Errorf("для трассировки нужен raw ICMP-сокет (%v).\n"+
-				"Запустите от root или выдайте право: sudo setcap cap_net_raw+ep <путь к ipscan>", rawErr)
+				"Запустите от root или выдайте право: sudo setcap cap_net_raw+ep <путь к netprobe>", rawErr)
 		}
 		var err error
 		conn, err = icmp.ListenPacket("udp4", "0.0.0.0")
 		if err != nil {
 			return nil, fmt.Errorf("не удалось открыть ICMP-сокет:\n  raw: %v\n  ping-сокет: %v\n"+
-				"Запустите от root, выдайте право (sudo setcap cap_net_raw+ep <путь к ipscan>)\n"+
+				"Запустите от root, выдайте право (sudo setcap cap_net_raw+ep <путь к netprobe>)\n"+
 				"или разрешите ping-сокеты: sudo sysctl -w net.ipv4.ping_group_range=\"0 2147483647\"", rawErr, err)
 		}
 	}

@@ -13,7 +13,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
 // Функции ICMP API из iphlpapi.dll.

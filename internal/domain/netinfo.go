@@ -51,7 +51,7 @@ type MXRecord struct {
 	Pref uint16 // приоритет: чем меньше, тем предпочтительнее
 }
 
-// DNSReport — результат команды -dns.
+// DNSReport — результат команды dns.
 type DNSReport struct {
 	Query   string
 	Server  string // DNS-сервер; пусто — системный

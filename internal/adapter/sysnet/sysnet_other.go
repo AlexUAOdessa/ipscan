@@ -6,7 +6,7 @@ import (
 	"errors"
 	"runtime"
 
-	"ipscan/internal/domain"
+	"netprobe/internal/domain"
 )
 
 var errUnsupported = errors.New("не поддерживается на " + runtime.GOOS)
